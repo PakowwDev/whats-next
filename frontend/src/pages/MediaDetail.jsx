@@ -13,6 +13,14 @@ const TYPE_LABEL = {
   ANIME: 'Anime'
 };
 
+// Couleur du badge selon la sévérité de la classification
+function ageBadgeStyle(value) {
+  if (value >= 16) return 'bg-red-500/15 text-red-400 border-red-500/40';
+  if (value >= 12) return 'bg-orange-500/15 text-orange-400 border-orange-500/40';
+  if (value > 0)   return 'bg-amber-500/15 text-amber-400 border-amber-500/40';
+  return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40';
+}
+
 // Carte d'un avis externe
 function RatingCard({ rating }) {
   const content = (
@@ -219,9 +227,17 @@ function MediaDetail() {
                     {metaLine}
                   </div>
 
-                  {media.genres?.length > 0 && (
+                  {(media.ageRating || media.genres?.length > 0) && (
                     <div className="flex gap-1.5 flex-wrap mb-3">
-                      {media.genres.slice(0, 4).map((g, i) => (
+                      {media.ageRating && (
+                        <span
+                          className={`text-xs font-semibold border px-2.5 py-0.5 rounded-full ${ageBadgeStyle(media.ageRating.value)}`}
+                          title={`${media.ageRating.note} — classification ${media.ageRating.system}`}
+                        >
+                          {media.ageRating.label}
+                        </span>
+                      )}
+                      {media.genres?.slice(0, 4).map((g, i) => (
                         <span
                           key={i}
                           className="text-xs bg-violet-500/15 text-violet-400 border border-violet-500/30 px-2.5 py-0.5 rounded-full"

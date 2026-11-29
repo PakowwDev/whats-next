@@ -3,6 +3,7 @@
 // (depuis TMDB, IGDB ou Jikan selon la source)
 // =====================================================
 import { igdbQuery } from './igdb.js';
+import { normalizeTmdb, normalizeIgdb, normalizeJikan } from './ageRating.js';
 
 // =====================================================
 // Détails d'un film/série depuis TMDB
@@ -11,7 +12,8 @@ async function getTmdbDetail(type, id) {
   const apiKey = process.env.TMDB_API_KEY;
   const endpoint = type === 'MOVIE' ? 'movie' : 'tv';
 
-  const detailUrl = `https://api.themoviedb.org/3/${endpoint}/${id}?api_key=${apiKey}&language=fr-FR&append_to_response=videos,watch/providers,recommendations`;
+  const extra = type === 'MOVIE' ? 'release_dates' : 'content_ratings';
+  const detailUrl = `https://api.themoviedb.org/3/${endpoint}/${id}?api_key=${apiKey}&language=fr-FR&append_to_response=videos,watch/providers,recommendations,${extra}`;
   const detailRes = await fetch(detailUrl);
   const detail = await detailRes.json();
 
@@ -33,6 +35,24 @@ async function getTmdbDetail(type, id) {
     name: p.provider_name,
     logoUrl: `https://image.tmdb.org/t/p/w92${p.logo_path}`
   }));
+
+  // Classification par âge : on cherche la France, sinon les États-Unis
+  let ageRating = null;
+  const certBlocks = type === 'MOVIE'
+    ? (detail.release_dates?.results || [])
+    : (detail.content_ratings?.results || []);
+
+  for (const country of ['FR', 'US']) {
+    const block = certBlocks.find(b => b.iso_3166_1 === country);
+    if (!block) continue;
+
+    const cert = type === 'MOVIE'
+      ? block.release_dates?.find(d => d.certification)?.certification
+      : block.rating;
+
+    ageRating = normalizeTmdb(cert, country);
+    if (ageRating) break;
+  }
 
   // Avis externes
   const externalRatings = [];
@@ -95,6 +115,7 @@ async function getTmdbDetail(type, id) {
       ? `https://www.youtube.com/embed/${trailer.key}`
       : null,
     platforms: streamingPlatforms,
+    ageRating,
     externalRatings,
     similar
   };
@@ -110,6 +131,7 @@ async function getIgdbDetail(id) {
            total_rating, total_rating_count,
            cover.image_id, screenshots.image_id, videos.video_id,
            genres.name, platforms.name, involved_companies.company.name,
+           age_ratings.*,
            similar_games.name, similar_games.cover.image_id,
            similar_games.rating, similar_games.total_rating,
            similar_games.first_release_date;
@@ -128,6 +150,8 @@ async function getIgdbDetail(id) {
   const platforms = (game.platforms || []).slice(0, 8).map(p => ({
     name: p.name
   }));
+
+  const ageRating = normalizeIgdb(game.age_ratings);
 
   // Avis externes : joueurs et presse séparément
   const externalRatings = [];
@@ -209,10 +233,11 @@ async function getIgdbDetail(id) {
       ? `https://www.youtube.com/embed/${trailerKey}`
       : null,
     platforms,
+    ageRating,
     externalRatings,
     similar
   };
-}
+} 
 
 // =====================================================
 // Détails d'un anime depuis Jikan
@@ -233,6 +258,8 @@ async function getJikanDetail(id) {
     name: p.name,
     url: p.url
   }));
+
+  const ageRating = normalizeJikan(anime.rating);
 
   // Avis externes
   const externalRatings = [];
@@ -270,7 +297,7 @@ async function getJikanDetail(id) {
     });
   }
 
-  // Animes similaires (appel séparé, Jikan ne les donne pas dans /full)
+  // Animes similaires (appel séparé)
   let similar = [];
   try {
     const recoRes = await fetch(`https://api.jikan.moe/v4/anime/${id}/recommendations`);
@@ -310,6 +337,7 @@ async function getJikanDetail(id) {
       ? `https://www.youtube.com/embed/${trailerKey}`
       : null,
     platforms,
+    ageRating,
     externalRatings,
     similar
   };
