@@ -175,36 +175,50 @@ export async function getPopularSeries() {
 
 export async function getPopularGames() {
   try {
-  const query = `
-    fields name, summary, first_release_date, rating, total_rating, total_rating_count, cover.image_id;
-    where total_rating_count > 50 & cover != null;
-    sort total_rating_count desc;
-    limit 12;
-  `;
+    // Jeux sortis dans les trois dernières années, déjà disponibles
+    const now = Math.floor(Date.now() / 1000);
+    const threeYearsAgo = now - (3 * 365 * 24 * 3600);
 
-  const games = await igdbQuery('games', query);
+    const query = `
+      fields name, summary, first_release_date, rating, total_rating, total_rating_count, cover.image_id;
+      where total_rating_count > 15
+        & cover != null
+        & first_release_date > ${threeYearsAgo}
+        & first_release_date < ${now};
+      sort total_rating_count desc;
+      limit 40;
+    `;
 
-  if (!Array.isArray(games)) return [];
+    const games = await igdbQuery('games', query);
 
-  return games.map(game => ({
-    id: String(game.id),
-    source: 'IGDB',
-    type: 'GAME',
-    title: game.name,
-    description: game.summary || '',
-    releaseYear: game.first_release_date
-      ? new Date(game.first_release_date * 1000).getFullYear()
-      : null,
+    if (!Array.isArray(games)) return [];
+
+    const mapped = games.map(game => ({
+      id: String(game.id),
+      source: 'IGDB',
+      type: 'GAME',
+      title: game.name,
+      description: game.summary || '',
+      releaseYear: game.first_release_date
+        ? new Date(game.first_release_date * 1000).getFullYear()
+        : null,
       rating: (game.total_rating || game.rating)
-      ? Math.round(game.total_rating || game.rating) / 10
-      : null,
+        ? Math.round(game.total_rating || game.rating) / 10
+        : null,
       posterUrl: game.cover
-      ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg`
-      : null
-  }));
+        ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg`
+        : null
+    }));
+
+    // Tirage au hasard parmi les 40 jeux retenus, pour varier l'affichage
+    for (let i = mapped.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [mapped[i], mapped[j]] = [mapped[j], mapped[i]];
+    }
+
+    return mapped.slice(0, 12);
   } catch (err) {
-    console.error('!!! ERREUR IGDB getPopularGames :', err.message);
-    console.error(err);
+    console.error('Erreur IGDB getPopularGames :', err.message);
     return [];
   }
 }
