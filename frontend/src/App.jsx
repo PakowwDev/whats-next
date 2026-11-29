@@ -9,6 +9,7 @@ import OnboardingPlatforms from './pages/OnboardingPlatforms';
 import SearchResults from './pages/SearchResults';
 import About from './pages/About';
 import Legal from './pages/Legal';
+import NotFound from './pages/NotFound';
 
 function App() {
   return (
@@ -23,6 +24,9 @@ function App() {
       <Route path="/profile" element={<Profile />} />
       <Route path="/a-propos" element={<About />} />
       <Route path="/mentions-legales" element={<Legal />} />
+
+      {/* Doit rester en dernier : capture toutes les adresses non reconnues */}
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
